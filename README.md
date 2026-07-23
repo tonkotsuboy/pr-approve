@@ -19,7 +19,7 @@
 
 - Approve a PR straight from the CLI or Raycast — just point it at the PR.
 - Auto-assigns you as a reviewer if you aren't assigned yet.
-- Blocks approval for clearly unsafe states (failing/pending CI, already merged, …) and warns on drafts so you decide at the confirmation step.
+- Blocks approval for clearly unsafe states (already merged, you're the author, …) and warns on failing/pending CI and drafts so you decide at the confirmation step.
 
 
 ## Captures
@@ -90,8 +90,14 @@ A PR is skipped (with a reason) if any of these hold:
 | Already merged / closed | Can't be approved |
 | You are the author | GitHub doesn't let you approve your own PR |
 | You already approved it | A second approval is meaningless |
-| CI failing / pending | Maybe not ready to approve yet |
-| Changes requested by others | Same as above |
+| Changes requested by others | Someone else asked for changes |
+
+These aren't skipped — they're **surfaced as a warning** and shown right in the confirmation, so you decide:
+
+| Condition | Behavior |
+| :--- | :--- |
+| CI failing / pending | The details are printed, and the CI state is shown loudly (`✗ FAILING` / `⏳ PENDING`) both in the summary and inside the confirmation |
+| Draft | Marked `⚠draft` in the confirmation |
 
 ### Flow
 
@@ -118,7 +124,7 @@ Register [`raycast/approve-pr.sh`](raycast/approve-pr.sh) as a Raycast Script Co
 
 ## Design note
 
-There are two kinds of "anomaly detection". **Known anomalies** (already merged, you're the author, CI failing, …) can be ruled out mechanically by the pre-flight checks. **Unknown anomalies** (a `[DO NOT MERGE]` in the title, a "please wait" in the description — things you never coded a rule for) can't be caught by a machine. That's exactly why a **human confirmation step right before approving** is kept as the last line of defense.
+There are two kinds of "anomaly detection". **Known anomalies** (already merged, you're the author, you already approved, …) can be ruled out mechanically by the pre-flight checks. **Unknown anomalies** (a `[DO NOT MERGE]` in the title, a "please wait" in the description — things you never coded a rule for) can't be caught by a machine. That's exactly why a **human confirmation step right before approving** is kept as the last line of defense.
 
 ## Troubleshooting
 
