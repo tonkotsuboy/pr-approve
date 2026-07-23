@@ -141,17 +141,25 @@ for pr in "$@"; do
   fi
 
   # CI status (gh pr checks exit codes: 0=pass / 1=fail / 8=pending)
+  # A non-passing CI no longer hard-skips: it is surfaced loudly here and the
+  # decision is deferred to the final confirmation (the "warn, don't block"
+  # idea already used for drafts). ci_warn is empty when CI is fine.
   ci_out=$(gh pr checks "$pr" 2>&1); ci_exit=$?
+  ci_warn=""
   if grep -qiE 'no checks' <<<"$ci_out"; then
     ci_label="$(t "no checks" "チェックなし")"
   elif [ "$ci_exit" -eq 0 ]; then
     ci_label="✓"
   elif [ "$ci_exit" -eq 8 ]; then
-    echo "  ⏭ $(t "Skip: CI is pending/in progress" "スキップ: CI が pending/進行中")"; skipped=$((skipped + 1)); continue
-  else
-    echo "  ⏭ $(t "Skip: CI has failures" "スキップ: CI に失敗があります")"
+    ci_label="$(t "⏳ PENDING" "⏳ 進行中")"
+    ci_warn="$(t "CI is pending/in progress" "CI が pending/進行中です")"
+    echo "  ⚠ $(t "CI is pending/in progress — you can still approve at the confirmation below" "CI が pending/進行中です — 下の確認で approve できます")"
     echo "$ci_out" | grep -vE '^[[:space:]]*$' | sed 's/^/      /'
-    skipped=$((skipped + 1)); continue
+  else
+    ci_label="$(t "✗ FAILING" "✗ 失敗")"
+    ci_warn="$(t "CI has failures" "CI に失敗があります")"
+    echo "  ⚠ $(t "CI has failures — you can still approve at the confirmation below" "CI に失敗があります — 下の確認で approve できます")"
+    echo "$ci_out" | grep -vE '^[[:space:]]*$' | sed 's/^/      /'
   fi
 
   # ── reviewer assignment (add yourself if not already requested as a User) ──
@@ -176,13 +184,19 @@ $(t "Proceed to approve?" "approve に進みますか？")" "$(t "Proceed to app
 
   draft_note=""; [ "$isDraft" = "true" ] && draft_note=" / ⚠draft"
 
+  # A non-passing CI (and any future warning) is repeated inside the confirmation
+  # body so it is impossible to miss — the GUI dialog shows only this body text.
+  warn_block=""
+  [ -n "$ci_warn" ] && warn_block="
+⚠ ${ci_warn}"
+
   # ── summary + confirmation (your final checkpoint) ──
   files_label="$(t "${files} files changed" "変更 ${files} ファイル")"
   echo
   echo "  #${number} \"${title}\""
   echo "  author: ${author} / ${files_label} / CI ${ci_label} / reviewer: ${reviewer_label}${draft_note}"
   if confirm "#${number} \"${title}\"
-author: ${author} / ${files_label} / CI ${ci_label} / reviewer: ${reviewer_label}${draft_note}
+author: ${author} / ${files_label} / CI ${ci_label} / reviewer: ${reviewer_label}${draft_note}${warn_block}
 
 $(t "Approve this PR?" "このPRを approve しますか？")" "$(t "→ Approve?" "→ approve しますか？")"; then
     if gh pr review "$pr" --approve; then
