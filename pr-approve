@@ -11,7 +11,10 @@
 # メッセージは既定で英語。ロケールが ja* または PR_APPROVE_LANG=ja のとき日本語。
 #
 # usage:
-#   pr-approve [--gui] <PR_URL_or_number> [more PRs...]
+#   pr-approve [--gui] [--yes] <PR_URL_or_number> [more PRs...]
+#
+# --yes skips the confirmation for clean/pending-CI PRs; a FAILING CI still asks.
+# --yes は確認をスキップする（CI 失敗時のみ確認を残す）。
 
 set -uo pipefail
 
@@ -29,13 +32,16 @@ esac
 # t <english> <japanese> — emit the message in the selected language (no trailing newline)
 t() { if [ "$_lang" = ja ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 
-# ── Flags (--gui = confirm via a macOS dialog instead of a terminal y/n) ──
+# ── Flags (--gui = confirm via a macOS dialog / --yes = skip confirmation unless CI is failing) ──
 GUI=0
+YES=0
 args=()
 for a in "$@"; do
   case "$a" in
     --gui) GUI=1 ;;
-    *) args+=("$a") ;;
+    --yes | -y) YES=1 ;;
+    # PRs may be separated by spaces or commas (e.g. pasted "url1,url2")
+    *) for p in ${a//,/ }; do args+=("$p"); done ;;
   esac
 done
 set -- ${args[@]+"${args[@]}"}
@@ -43,17 +49,19 @@ set -- ${args[@]+"${args[@]}"}
 if [ "$#" -eq 0 ]; then
   if [ "$_lang" = ja ]; then
     cat >&2 <<'USAGE'
-usage: pr-approve [--gui] <PR_URL_or_number> [more PRs...]
+usage: pr-approve [--gui] [--yes] <PR_URL_or_number> [more PRs...]
   例) pr-approve https://github.com/OWNER/REPO/pull/123
       pr-approve 123 124
       pr-approve --gui <URL>      # 確認を macOS ダイアログで（Raycast 用）
+      pr-approve --yes <URL>      # 確認なしで approve（CI 失敗時のみ確認あり）
 USAGE
   else
     cat >&2 <<'USAGE'
-usage: pr-approve [--gui] <PR_URL_or_number> [more PRs...]
+usage: pr-approve [--gui] [--yes] <PR_URL_or_number> [more PRs...]
   e.g.) pr-approve https://github.com/OWNER/REPO/pull/123
         pr-approve 123 124
         pr-approve --gui <URL>    # confirm via a macOS dialog (for Raycast)
+        pr-approve --yes <URL>    # approve without confirmation (still asks if CI is failing)
 USAGE
   fi
   exit 1
@@ -146,6 +154,7 @@ for pr in "$@"; do
   # idea already used for drafts). ci_warn is empty when CI is fine.
   ci_out=$(gh pr checks "$pr" 2>&1); ci_exit=$?
   ci_warn=""
+  ci_fail=0
   if grep -qiE 'no checks' <<<"$ci_out"; then
     ci_label="$(t "no checks" "チェックなし")"
   elif [ "$ci_exit" -eq 0 ]; then
@@ -153,9 +162,15 @@ for pr in "$@"; do
   elif [ "$ci_exit" -eq 8 ]; then
     ci_label="$(t "⏳ PENDING" "⏳ 進行中")"
     ci_warn="$(t "CI is pending/in progress" "CI が pending/進行中です")"
-    echo "  ⚠ $(t "CI is pending/in progress — you can still approve at the confirmation below" "CI が pending/進行中です — 下の確認で approve できます")"
+    if [ "$YES" -eq 1 ]; then
+      echo "  ⚠ $(t "CI is pending/in progress — approving without confirmation (--yes)" "CI が pending/進行中です — --yes のため確認なしで approve します")"
+    else
+      echo "  ⚠ $(t "CI is pending/in progress — you can still approve at the confirmation below" "CI が pending/進行中です — 下の確認で approve できます")"
+    fi
     echo "$ci_out" | grep -vE '^[[:space:]]*$' | sed 's/^/      /'
   else
+    # A failing CI keeps the confirmation even with --yes.
+    ci_fail=1
     ci_label="$(t "✗ FAILING" "✗ 失敗")"
     ci_warn="$(t "CI has failures" "CI に失敗があります")"
     echo "  ⚠ $(t "CI has failures — you can still approve at the confirmation below" "CI に失敗があります — 下の確認で approve できます")"
@@ -171,7 +186,7 @@ for pr in "$@"; do
     else
       # GitHub may reject requesting a review from yourself. Approving does not require being a reviewer.
       echo "  ⚠ $(t "Failed to add you as a reviewer (GitHub may reject self-requests)" "レビュワー追加に失敗（自分自身のリクエストが弾かれた可能性）")"
-      if confirm "$(t "Failed to add you as a reviewer (GitHub may reject self-requests)." "レビュワー追加に失敗しました（自分自身のリクエストが弾かれた可能性）。")
+      if [ "$YES" -eq 1 ] || confirm "$(t "Failed to add you as a reviewer (GitHub may reject self-requests)." "レビュワー追加に失敗しました（自分自身のリクエストが弾かれた可能性）。")
 
 #${number} \"${title}\"
 $(t "Proceed to approve?" "approve に進みますか？")" "$(t "Proceed to approve?" "approve に進みますか？")"; then
@@ -195,7 +210,8 @@ $(t "Proceed to approve?" "approve に進みますか？")" "$(t "Proceed to app
   echo
   echo "  #${number} \"${title}\""
   echo "  author: ${author} / ${files_label} / CI ${ci_label} / reviewer: ${reviewer_label}${draft_note}"
-  if confirm "#${number} \"${title}\"
+  # --yes: approve without asking, except when CI is failing (the confirmation stays).
+  if { [ "$YES" -eq 1 ] && [ "$ci_fail" -eq 0 ]; } || confirm "#${number} \"${title}\"
 author: ${author} / ${files_label} / CI ${ci_label} / reviewer: ${reviewer_label}${draft_note}${warn_block}
 
 $(t "Approve this PR?" "このPRを approve しますか？")" "$(t "→ Approve?" "→ approve しますか？")"; then

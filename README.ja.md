@@ -72,9 +72,10 @@ chmod +x ~/.local/bin/pr-approve
 
 ```bash
 pr-approve <PR_URL>                 # 1 件
-pr-approve <URL1> <URL2> ...        # 複数まとめて
+pr-approve <URL1> <URL2> ...        # 複数まとめて（スペースまたはカンマ区切り）
 pr-approve 123 124                  # リポジトリ内で実行するなら番号だけでも可
 pr-approve --gui <URL>              # 確認を macOS ダイアログで（Raycast 用）
+pr-approve --yes <URL>              # 確認をスキップ — CI 失敗時のみ確認あり
 ```
 
 ## 動作
@@ -117,6 +118,8 @@ pr-approve --gui <URL>              # 確認を macOS ダイアログで（Rayca
 1. `raycast/approve-pr.sh` を任意のディレクトリ（例: `~/raycast-scripts`）に置く。
 2. Raycast → Settings → Extensions → Script Commands → **Add Directories** でそのディレクトリを追加。
 3. Raycast 検索で **Approve PR** → PR URL を入力して実行。
+
+**確認ダイアログなし**で approve したい場合は、[`raycast/approve-pr-yes.sh`](raycast/approve-pr-yes.sh)（**Approve PR (No Confirm)**）も登録する。中身は `pr-approve --gui --yes` で、pre-flight チェックはそのまま効き、CI pending / Draft は黙って approve、**CI 失敗時のみ**ダイアログが出る。
 
 > Raycast は最小 PATH でスクリプトを起動することがあるため、`approve-pr.sh` 内で `gh` / `jq` / `pr-approve` の場所を PATH に通している。環境（Homebrew のパス等）に合わせて調整のこと。Raycast から日本語メッセージにしたい場合は、スクリプト内の `export PR_APPROVE_LANG=ja` をコメント解除する。
 

@@ -6,7 +6,7 @@
 # @raycast.mode fullOutput
 # @raycast.packageName GitHub
 # @raycast.icon ✅
-# @raycast.argument1 { "type": "text", "placeholder": "PR URL or number (space-separated for multiple)" }
+# @raycast.argument1 { "type": "text", "placeholder": "PR URL or number (space/comma-separated for multiple)" }
 #
 # Optional:
 # @raycast.description Approve a GitHub PR after pre-flight checks, with a confirmation dialog

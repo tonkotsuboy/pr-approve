@@ -74,9 +74,10 @@ chmod +x ~/.local/bin/pr-approve
 
 ```bash
 pr-approve <PR_URL>                 # one PR
-pr-approve <URL1> <URL2> ...        # multiple at once
+pr-approve <URL1> <URL2> ...        # multiple at once (spaces or commas)
 pr-approve 123 124                  # bare numbers work when run inside the repo
 pr-approve --gui <URL>              # confirm via a macOS dialog (for Raycast)
+pr-approve --yes <URL>              # skip the confirmation — a FAILING CI still asks
 ```
 
 ## How it works
@@ -119,6 +120,8 @@ Register [`raycast/approve-pr.sh`](raycast/approve-pr.sh) as a Raycast Script Co
 1. Put `raycast/approve-pr.sh` in a directory (e.g. `~/raycast-scripts`).
 2. Raycast → Settings → Extensions → Script Commands → **Add Directories**, and select that directory.
 3. Search **Approve PR** in Raycast → enter the PR URL → run.
+
+To approve **without the confirmation dialog**, also register [`raycast/approve-pr-yes.sh`](raycast/approve-pr-yes.sh) (**Approve PR (No Confirm)**). It runs `pr-approve --gui --yes`: pre-flight checks still apply, pending CI and drafts are approved silently, and only a **FAILING CI** still shows a dialog.
 
 > Raycast may launch scripts with a minimal `PATH`, so `approve-pr.sh` adds `gh` / `jq` / `pr-approve` locations to `PATH`. Adjust for your environment (e.g. Homebrew paths). For Japanese messages from Raycast, uncomment `export PR_APPROVE_LANG=ja` inside the script.
 
